@@ -123,6 +123,15 @@ public class LogWatcherWorker : BackgroundService
 
         foreach (var log in newLogs)
         {
+            // Pangolin can return request logs without an associated resource.
+            // They cannot be matched safely against watchdog rules or banned.
+            if (!log.ResourceId.HasValue)
+            {
+                _logger.LogDebug("Skipping log Id {LogId} without a resource ID", log.Id);
+                if (log.Id > maxProcessedId) maxProcessedId = log.Id;
+                continue;
+            }
+
             // we will check for whitelisted IPs here, so we can increment LastProcessedLogId
             if (globalyWhitelistedIps.Contains(log.Ip))
             {
@@ -202,6 +211,11 @@ public class LogWatcherWorker : BackgroundService
 
     private async Task BanUser(AppDbContext db, PangolinConnector pangolin, AppConfig config, PangolinLogEntry log, WatchdogRule rule, CancellationToken token)
     {
+        if (!log.ResourceId.HasValue)
+        {
+            return;
+        }
+
         var resource = await db.Resources.FirstOrDefaultAsync(r => r.PangolinResourceId == log.ResourceId, token);
         if (resource == null)
         {
@@ -229,7 +243,7 @@ public class LogWatcherWorker : BackgroundService
 
         try
         {
-            await pangolin.BanIpAsync(config, log.Ip, log.ResourceId, rule, resource.Name);
+            await pangolin.BanIpAsync(config, log.Ip, log.ResourceId.Value, rule, resource.Name);
         }
         catch (MaxPriorityReachedException e)
         {

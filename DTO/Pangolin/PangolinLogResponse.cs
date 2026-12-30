@@ -39,7 +39,7 @@ public class PangolinLogEntry
     public string Method { get; set; } = string.Empty;
 
     [JsonPropertyName("resourceId")]
-    public long ResourceId { get; set; }
+    public long? ResourceId { get; set; }
     
     [JsonPropertyName("resourceName")]
     public string ResourceName { get; set; } = string.Empty;
